@@ -34,9 +34,8 @@ docker network create infraguard
 docker run -d --rm --name quotes-api --network infraguard quotes-api
 
 # Start the web service
-docker run -d --rm --name web --network infraguard \
-  -e QUOTES_URL=http://quotes-api:5000/quote \
-  -p 8000:8000 web
+# Start the web service
+docker run -d --rm --name web --network infraguard -e QUOTES_URL=http://quotes-api:5000/quote -p 8000:8000 web
 ```
 
 Open http://localhost:8000 to see a quote.
