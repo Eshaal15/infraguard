@@ -1,4 +1,4 @@
-from flask import Flask, render_template
+from flask import Flask, render_template, request, redirect, url_for
 import os
 import requests
 
@@ -8,13 +8,28 @@ QUOTES_URL = os.environ.get("QUOTES_URL")
 
 @app.route("/")
 def home():
+    status = request.args.get("status")
     try:
         response = requests.get(QUOTES_URL, timeout=3)
         response.raise_for_status()
         quote = response.json()
     except requests.RequestException:
         quote = {"text": "Could not reach the Quote API.", "author": "web service"}
-    return render_template("index.html", quote=quote)
+    return render_template("index.html", quote=quote, status=status)
+
+
+@app.route("/add", methods=["POST"])
+def add():
+    text = request.form.get("text", "").strip()
+    author = request.form.get("author", "").strip()
+    try:
+        response = requests.post(
+            QUOTES_URL, json={"text": text, "author": author}, timeout=3
+        )
+        status = "added" if response.status_code == 201 else "invalid"
+    except requests.RequestException:
+        status = "error"
+    return redirect(url_for("home", status=status))
 
 
 if __name__ == "__main__":

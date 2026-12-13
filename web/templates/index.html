@@ -1,33 +1,62 @@
-<DOCTYPE html>
-    <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <title>InfraGuard Quotes</title>
-        <style>
-            body {
-                font-family: Arial, sans-serif;
-                background: #0f172a;
-                color: #e2e8f0;
-                display: flex
-                justify-content: center;
-                align-items: center;
-                height: 100vh;
-                margin: 0;
-            }
-            .card {
-                max-width: 600px;
-                padding: 40px;
-                background: #1e293b;
-                border-radius: 12px;
-                text-align: center;
-            }
-            .author { color:L #94a3b8; margin-top: 16px; }
-        </style>
-    </head>
-    <body>
-        <div class="card">
-            <h1>"{{ quote.text }}"</h1>
-            <p class="author">- {{ quote.author }}</p>
-        </div>
-    </body>
-    </html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InfraGuard Quotes</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .card {
+      max-width: 600px;
+      width: 90%;
+      padding: 40px;
+      background: #1e293b;
+      border-radius: 12px;
+      text-align: center;
+    }
+    .author { color: #94a3b8; margin-top: 16px; }
+    form { margin-top: 32px; display: flex; flex-direction: column; gap: 10px; }
+    input, button {
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 1rem;
+    }
+    button { background: #2563eb; border: none; cursor: pointer; }
+    .msg { margin-top: 20px; font-size: 0.95rem; }
+    .added { color: #4ade80; }
+    .invalid, .error { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>"{{ quote.text }}"</h1>
+    <p class="author">- {{ quote.author }}</p>
+
+    <form method="post" action="/add">
+      <input type="text" name="text" placeholder="Your quote" required>
+      <input type="text" name="author" placeholder="Author" required>
+      <button type="submit">Add quote</button>
+    </form>
+
+    {% if status == "added" %}
+      <p class="msg added">Quote added. Refresh to see it appear at random.</p>
+    {% elif status == "invalid" %}
+      <p class="msg invalid">Please enter both a quote and an author.</p>
+    {% elif status == "error" %}
+      <p class="msg error">Could not reach the Quotes API. Try again later.</p>
+    {% endif %}
+  </div>
+</body>
+</html>
