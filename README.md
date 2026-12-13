@@ -1,24 +1,26 @@
-# InfraGuard: Two Small Services in Containers
+# InfraGuard: Microservices with Docker Compose
 
-A tiny microservices project: a **Quotes API** that returns random quotes as JSON, and a **web** service that fetches a quote from the API and displays it on a page. Both run in Docker containers on a shared network.
+A small microservices project: a **Quotes API** backed by a PostgreSQL database, and a **web** service that shows a random quote and lets users add their own. Everything starts with one command using Docker Compose.
 
 ## Architecture
 
 ```
- Browser  --->  web (Flask, :8000)  --->  quotes-api (Flask, :5000)
-                      |                          |
-                      +------ Docker network: infraguard ------+
+ Browser --> web (Flask, :8000) --> quotes-api (Flask, :5000) --> db (Postgres, :5432)
+                                                                     |
+                                                            volume: db-data
 ```
 
-The web service reads the API address from the `QUOTES_URL` environment variable, so nothing is hardcoded.
+All three services share the network that Compose creates, and find each other by service name (`quotes-api`, `db`). Only `web` is published to the host.
 
 ## Endpoints
 
 | Service | Endpoint | Description |
 |---------|----------|-------------|
 | quotes-api | `GET /quote` | Returns a random quote as JSON |
+| quotes-api | `POST /quote` | Adds a quote (`{"text": "...", "author": "..."}`) |
 | quotes-api | `GET /health` | Returns `{"status": "ok"}` |
-| web | `GET /` | Page showing a quote from the API |
+| web | `GET /` | Page with a random quote and a form |
+| web | `POST /add` | Sends the form to the API |
 
 ## Configuration
 
@@ -32,35 +34,32 @@ cp .env.example .env
 
 Then edit `.env` and choose your own database password. The `.env` file is ignored by Git and must never be committed.
 
-## Run with Docker
+## Run
 
 ```bash
-# Build the images
-docker build -t quotes-api ./quotes-api
-docker build -t web ./web
-
-# Create the network
-docker network create infraguard
-
-# Start the API (reachable by name on the network)
-docker run -d --rm --name quotes-api --network infraguard quotes-api
-
-# Start the web service
-# Start the web service
-docker run -d --rm --name web --network infraguard -e QUOTES_URL=http://quotes-api:5000/quote -p 8000:8000 web
+docker compose up --build
 ```
 
-Open http://localhost:8000 to see a quote.
+Open http://localhost:8000. Add a quote with the form, and refresh to see it appear at random.
 
-## Stop everything
+## Useful commands
 
 ```bash
-docker stop web quotes-api
-docker network rm infraguard
+docker compose ps                  # status and health of each service
+docker compose logs -f quotes-api  # follow the API logs
+docker compose down                # stop and remove containers (data is kept)
+docker compose down -v             # also deletes the database volume (data is lost)
 ```
+
+## How it works
+
+- **Startup order:** the database has a health check (`pg_isready`), and `quotes-api` uses `depends_on` with `condition: service_healthy`, so the API only starts once Postgres is ready.
+- **Persistence:** the database files live in the named volume `db-data`, so quotes survive `docker compose down` and `up`.
+- **Secrets:** passwords live in `.env`, which is ignored by Git. `.env.example` shows the variable names with placeholder values.
+- **Failure handling:** if the API is down, the web page shows a friendly message instead of crashing.
 
 ## What I learned
 
-- Containers on a user-defined network find each other by name.
-- Configuration (the API URL) belongs in environment variables, not in code.
-- The web service handles API failures gracefully instead of crashing.
+- The difference between a container that has *started* and one that is *ready*.
+- Why data needs a volume, and what `down` vs `down -v` does.
+- How to keep configuration and secrets out of code and out of Git.
