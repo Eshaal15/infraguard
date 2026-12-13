@@ -20,6 +20,18 @@ The web service reads the API address from the `QUOTES_URL` environment variable
 | quotes-api | `GET /health` | Returns `{"status": "ok"}` |
 | web | `GET /` | Page showing a quote from the API |
 
+## Configuration
+
+Copy the example environment file and set your own values:
+
+```bash
+cp .env.example .env
+```
+
+(On Windows PowerShell: `copy .env.example .env`)
+
+Then edit `.env` and choose your own database password. The `.env` file is ignored by Git and must never be committed.
+
 ## Run with Docker
 
 ```bash
