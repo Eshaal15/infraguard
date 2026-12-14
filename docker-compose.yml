@@ -24,6 +24,17 @@ services:
     depends_on:
       - quotes-api
 
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web
+      - quotes-api
+
   db:
     image: postgres:16
     environment:
