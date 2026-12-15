@@ -17,13 +17,10 @@ services:
 
   web:
     build: ./web
-    ports:
-      - "8000:8000"
     environment:
       QUOTES_URL: http://quotes-api:5000/quote
     depends_on:
       - quotes-api
-
 
   nginx:
     image: nginx:1.27-alpine

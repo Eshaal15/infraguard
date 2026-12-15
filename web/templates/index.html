@@ -34,6 +34,7 @@
       font-size: 1rem;
     }
     button { background: #2563eb; border: none; cursor: pointer; }
+    #new-quote { margin-top: 20px; background: #334155; }
     .msg { margin-top: 20px; font-size: 0.95rem; }
     .added { color: #4ade80; }
     .invalid, .error { color: #f87171; }
@@ -41,8 +42,9 @@
 </head>
 <body>
   <div class="card">
-    <h1>"{{ quote.text }}"</h1>
-    <p class="author">- {{ quote.author }}</p>
+    <h1 id="quote-text">"{{ quote.text }}"</h1>
+    <p class="author" id="quote-author">- {{ quote.author }}</p>
+    <button type="button" id="new-quote">Another quote</button>
 
     <form method="post" action="/add">
       <input type="text" name="text" placeholder="Your quote" required>
@@ -58,5 +60,22 @@
       <p class="msg error">Could not reach the Quotes API. Try again later.</p>
     {% endif %}
   </div>
+
+  <script>
+    document.getElementById("new-quote").addEventListener("click", async () => {
+      const text = document.getElementById("quote-text");
+      const author = document.getElementById("quote-author");
+      try {
+        const res = await fetch("/api/quote");
+        if (!res.ok) throw new Error("bad response");
+        const q = await res.json();
+        text.textContent = '"' + q.text + '"';
+        author.textContent = "- " + q.author;
+      } catch (err) {
+        text.textContent = "Quotes are unavailable right now.";
+        author.textContent = "";
+      }
+    });
+  </script>
 </body>
 </html>
