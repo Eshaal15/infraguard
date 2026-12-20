@@ -6,15 +6,17 @@ app = Flask(__name__)
 
 QUOTES_URL = os.environ.get("QUOTES_URL")
 
+
 @app.route("/")
 def home():
     status = request.args.get("status")
+    quote = None
     try:
         response = requests.get(QUOTES_URL, timeout=3)
         response.raise_for_status()
         quote = response.json()
-    except requests.RequestException:
-        quote = {"text": "Could not reach the Quote API.", "author": "web service"}
+    except (requests.RequestException, ValueError):
+        app.logger.warning("Quotes API unavailable, showing fallback message")
     return render_template("index.html", quote=quote, status=status)
 
 
@@ -35,6 +37,7 @@ def add():
 @app.route("/health")
 def health():
     return jsonify({"status": "ok"})
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000)
