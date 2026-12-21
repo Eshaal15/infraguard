@@ -1,8 +1,12 @@
 from flask import Flask, jsonify, request
+from werkzeug.exceptions import HTTPException
 import os
 import psycopg2
 
 app = Flask(__name__)
+
+MAX_TEXT = 500
+MAX_AUTHOR = 100
 
 SEED_QUOTES = [
     ("Well begun is half done.", "Aristotle"),
@@ -19,6 +23,7 @@ def get_connection():
         dbname=os.environ["POSTGRES_DB"],
         user=os.environ["POSTGRES_USER"],
         password=os.environ["POSTGRES_PASSWORD"],
+        connect_timeout=5,
     )
 
 
@@ -49,19 +54,36 @@ def get_quote():
     try:
         with conn.cursor() as cur:
             cur.execute("SELECT text, author FROM quotes ORDER BY RANDOM() LIMIT 1")
-            text, author = cur.fetchone()
+            row = cur.fetchone()
     finally:
         conn.close()
-    return jsonify({"text": text, "author": author})
+    if row is None:
+        return jsonify({"error": "No quotes found."}), 404
+    return jsonify({"text": row[0], "author": row[1]})
 
 
 @app.route("/quote", methods=["POST"])
 def add_quote():
-    data = request.get_json(silent=True) or {}
-    text = (data.get("text") or "").strip()
-    author = (data.get("author") or "").strip()
-    if not text or not author:
-        return jsonify({"error": "text and author are required"}), 400
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be JSON with 'text' and 'author'."}), 400
+
+    text = data.get("text")
+    author = data.get("author")
+    if (
+        not isinstance(text, str)
+        or not isinstance(author, str)
+        or not text.strip()
+        or not author.strip()
+    ):
+        return jsonify({"error": "text and author are required and must be non-empty strings."}), 400
+
+    text = text.strip()
+    author = author.strip()
+    if len(text) > MAX_TEXT or len(author) > MAX_AUTHOR:
+        return jsonify({
+            "error": f"text can be at most {MAX_TEXT} characters and author at most {MAX_AUTHOR}."
+        }), 400
 
     conn = get_connection()
     try:
@@ -79,6 +101,23 @@ def add_quote():
 @app.route("/health")
 def health():
     return jsonify({"status": "ok"})
+
+
+@app.errorhandler(psycopg2.Error)
+def handle_database_error(e):
+    app.logger.exception("Database error")
+    return jsonify({"error": "Database error. Please try again later."}), 500
+
+
+@app.errorhandler(HTTPException)
+def handle_http_error(e):
+    return jsonify({"error": e.description}), e.code
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(e):
+    app.logger.exception("Unexpected error")
+    return jsonify({"error": "Internal server error."}), 500
 
 
 if __name__ == "__main__":

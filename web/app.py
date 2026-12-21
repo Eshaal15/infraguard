@@ -28,7 +28,12 @@ def add():
         response = requests.post(
             QUOTES_URL, json={"text": text, "author": author}, timeout=3
         )
-        status = "added" if response.status_code == 201 else "invalid"
+        if response.status_code == 201:
+            status = "added"
+        elif response.status_code == 400:
+            status = "invalid"
+        else:
+            status = "error"
     except requests.RequestException:
         status = "error"
     return redirect(url_for("home", status=status))
