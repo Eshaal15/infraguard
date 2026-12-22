@@ -3,3 +3,9 @@ __pycache__/
 *.pyc
 .env
 .vscode/
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
