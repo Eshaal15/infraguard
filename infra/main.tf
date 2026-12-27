@@ -31,6 +31,7 @@ resource "docker_container" "db" {
   name    = "infraguard-tf-db"
   image   = docker_image.postgres.image_id
   restart = "unless-stopped"
+  wait    = true
 
   env = [
     "POSTGRES_USER=${var.postgres_user}",
