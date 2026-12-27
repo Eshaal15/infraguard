@@ -56,3 +56,91 @@ resource "docker_container" "db" {
     start_period = "10s"
   }
 }
+
+resource "docker_image" "quotes_api" {
+  name = "infraguard-tf-quotes-api:latest"
+
+  build {
+    context = "${path.module}/../quotes-api"
+  }
+
+  triggers = {
+    src_hash = sha1(join("", [
+      for f in fileset("${path.module}/../quotes-api", "*") :
+      filesha1("${path.module}/../quotes-api/${f}")
+    ]))
+  }
+}
+
+resource "docker_image" "web" {
+  name = "infraguard-tf-web:latest"
+
+  build {
+    context = "${path.module}/../web"
+  }
+
+  triggers = {
+    src_hash = sha1(join("", [
+      for f in setunion(
+        fileset("${path.module}/../web", "*"),
+        fileset("${path.module}/../web", "templates/*")
+      ) :
+      filesha1("${path.module}/../web/${f}")
+    ]))
+  }
+}
+
+resource "docker_container" "quotes_api" {
+  name    = "infraguard-tf-quotes-api"
+  image   = docker_image.quotes_api.image_id
+  restart = "unless-stopped"
+  wait    = true
+
+  env = [
+    "DB_HOST=db",
+    "POSTGRES_USER=${var.postgres_user}",
+    "POSTGRES_PASSWORD=${var.postgres_password}",
+    "POSTGRES_DB=${var.postgres_db}",
+  ]
+
+  networks_advanced {
+    name    = docker_network.infraguard.name
+    aliases = ["quotes-api"]
+  }
+
+  healthcheck {
+    test         = ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+    interval     = "5s"
+    timeout      = "5s"
+    retries      = 10
+    start_period = "10s"
+  }
+
+  depends_on = [docker_container.db]
+}
+
+resource "docker_container" "web" {
+  name    = "infraguard-tf-web"
+  image   = docker_image.web.image_id
+  restart = "unless-stopped"
+  wait    = true
+
+  env = [
+    "QUOTES_URL=http://quotes-api:5000/quote",
+  ]
+
+  networks_advanced {
+    name    = docker_network.infraguard.name
+    aliases = ["web"]
+  }
+
+  healthcheck {
+    test         = ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+    interval     = "5s"
+    timeout      = "5s"
+    retries      = 10
+    start_period = "10s"
+  }
+
+  depends_on = [docker_container.quotes_api]
+}
