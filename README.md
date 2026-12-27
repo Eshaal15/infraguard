@@ -1,18 +1,12 @@
-# InfraGuard: Microservices behind an Nginx Gateway
+# InfraGuard: Microservices with Nginx, Docker Compose and Terraform
 
-A small microservices project: a **Quotes API** backed by PostgreSQL, a **web** service with a page and a form, and an **Nginx gateway** in front of both. Everything starts with one command, and the system keeps behaving sensibly when a service goes down.
+A small microservices project: a **Quotes API** backed by PostgreSQL, a **web** service with a page and a form, and an **Nginx gateway** in front of both. It can be started with Docker Compose or built from scratch with Terraform, and it keeps behaving sensibly when a service goes down.
 
 ## Architecture
 
-```
-Browser --> nginx (:8080) --+-- /     --> web (:8000) --+
-                            |                           |  QUOTES_URL
-                            +-- /api/ --> quotes-api (:5000) <--+
-                                               |
-                                          db (Postgres) -- volume: db-data
-```
+![Architecture diagram](docs/architecture.png)
 
-Only Nginx publishes a port to the host. `web`, `quotes-api` and `db` are reachable only inside the Compose network, and find each other by service name.
+Only Nginx publishes a port (8080). The web app, the API and the database are reachable only inside the Docker network, and find each other by service name.
 
 ## Endpoints (through the gateway, http://localhost:8080)
 
@@ -27,9 +21,11 @@ Only Nginx publishes a port to the host. `web`, `quotes-api` and `db` are reacha
 
 Nginx strips the `/api` prefix, so `/api/quote` reaches the API as `/quote`.
 
-## Configuration
+## Two ways to run
 
-Copy the example environment file and set your own values:
+### Option 1: Docker Compose
+
+Copy the example environment file and choose your own database password. The `.env` file is ignored by Git and must never be committed.
 
 ```bash
 cp .env.example .env
@@ -37,15 +33,45 @@ cp .env.example .env
 
 (On Windows PowerShell: `copy .env.example .env`)
 
-Then edit `.env` and choose your own database password. The `.env` file is ignored by Git and must never be committed.
-
-## Run
+Then start everything:
 
 ```bash
 docker compose up --build -d
 ```
 
-Open http://localhost:8080. Ports 8000 and 5000 are intentionally **not** reachable from the host.
+Open http://localhost:8080. Ports 8000 and 5000 are intentionally **not** reachable from the host. Stop with `docker compose down`.
+
+### Option 2: Terraform (Infrastructure as Code)
+
+Requirements: Docker Desktop running and Terraform 1.5 or newer.
+
+```bash
+docker compose down                              # free port 8080 if Compose is running
+cd infra
+copy terraform.tfvars.example terraform.tfvars   # then set postgres_password
+terraform init
+terraform plan
+terraform apply
+```
+
+Terraform prints `app_url`. Open it in your browser. To remove everything it created:
+
+```bash
+terraform destroy
+```
+
+The provider host in `infra/main.tf` is set for Docker Desktop on Windows. On Linux or macOS use `unix:///var/run/docker.sock`.
+
+### What Terraform creates
+
+| Resource | Purpose |
+|----------|---------|
+| `docker_network` | Private network for all containers |
+| `docker_volume` | Keeps database data |
+| `docker_image` (4) | Postgres and Nginx pulled, quotes-api and web built from source |
+| `docker_container` (4) | db, quotes-api, web, nginx |
+
+Variables live in `infra/variables.tf` (ports, image tags, database settings). The password is marked `sensitive` and set in `terraform.tfvars`, which is not committed. State files and `.terraform/` are in `.gitignore`.
 
 ## How it handles failures
 
@@ -57,9 +83,9 @@ Open http://localhost:8080. Ports 8000 and 5000 are intentionally **not** reacha
 | Bad input (empty or non-string text, invalid JSON) | The API returns a JSON `400` with a message |
 | A service crashes | `restart: unless-stopped` starts it again; a manual `docker compose stop` is respected |
 | A slow service | Timeouts everywhere: 3 s from web to API, 3 s connect in Nginx, 5 s from API to database |
-| Startup order | Health checks plus `depends_on: condition: service_healthy` |
+| Startup order | Compose: health checks plus `depends_on: condition: service_healthy`. Terraform: `wait = true` on each container |
 
-### Try it yourself
+### Try it yourself (Compose)
 
 ```bash
 docker compose stop quotes-api
@@ -79,6 +105,10 @@ docker compose logs -f nginx         # follow gateway logs (debug 502 errors her
 docker compose logs -f quotes-api    # follow API logs
 docker compose down                  # stop and remove containers (data is kept)
 docker compose down -v               # also deletes the database volume (data is lost)
+
+terraform output                     # print the app URL (run inside infra)
+terraform state list                 # resources Terraform manages
+terraform destroy                    # remove everything Terraform created, including the data volume
 ```
 
 ## What I learned
@@ -88,6 +118,11 @@ docker compose down -v               # also deletes the database volume (data is
 - Restart policies react to crashes, health checks report whether a service works, and they do different jobs.
 - Always set timeouts between services, so one slow service can't freeze another.
 - A 400 means the caller sent bad input, a 500 means the server failed, and internal error details belong in the logs.
+- Terraform builds what the file describes, so a missing resource block means nothing gets created.
+- `plan` previews changes, `apply` makes them, `destroy` removes everything it manages.
+- The state file can hold secrets, so it must never be committed.
+- `wait = true` fixes start-up order, similar to Compose health-based `depends_on`.
+- Destroying the volume deletes the data. That is expected for this task, but not for production.
 
 ## Internship
 
