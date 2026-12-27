@@ -23,7 +23,7 @@ resource "docker_volume" "db_data" {
 }
 
 resource "docker_image" "postgres" {
-  name         = "postgres:16"
+  name         = "postgres:${var.postgres_image_tag}"
   keep_locally = true
 }
 
@@ -143,4 +143,34 @@ resource "docker_container" "web" {
   }
 
   depends_on = [docker_container.quotes_api]
+}
+
+resource "docker_image" "nginx" {
+  name         = "nginx:${var.nginx_image_tag}"
+  keep_locally = true
+}
+
+resource "docker_container" "nginx" {
+  name    = "infraguard-tf-nginx"
+  image   = docker_image.nginx.image_id
+  restart = "unless-stopped"
+
+  ports {
+    internal = 80
+    external = var.external_port
+  }
+
+  upload {
+    file    = "/etc/nginx/nginx.conf"
+    content = file("${path.module}/../nginx/nginx.conf")
+  }
+
+  networks_advanced {
+    name = docker_network.infraguard.name
+  }
+
+  depends_on = [
+    docker_container.web,
+    docker_container.quotes_api,
+  ]
 }
