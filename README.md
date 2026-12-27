@@ -1,5 +1,7 @@
 # InfraGuard: Microservices with Nginx, Docker Compose and Terraform
 
+![Terraform checks](https://github.com/Eshaal15/infraguard/actions/workflows/terraform.yml/badge.svg)
+
 A small microservices project: a **Quotes API** backed by PostgreSQL, a **web** service with a page and a form, and an **Nginx gateway** in front of both. It can be started with Docker Compose or built from scratch with Terraform, and it keeps behaving sensibly when a service goes down.
 
 ## Architecture
@@ -73,6 +75,8 @@ The provider host in `infra/main.tf` is set for Docker Desktop on Windows. On Li
 
 Variables live in `infra/variables.tf` (ports, image tags, database settings). The password is marked `sensitive` and set in `terraform.tfvars`, which is not committed. State files and `.terraform/` are in `.gitignore`.
 
+A GitHub Actions workflow (`.github/workflows/terraform.yml`) runs `terraform fmt -check` and `terraform validate` on every push.
+
 ## How it handles failures
 
 | Situation | Behaviour |
@@ -83,7 +87,7 @@ Variables live in `infra/variables.tf` (ports, image tags, database settings). T
 | Bad input (empty or non-string text, invalid JSON) | The API returns a JSON `400` with a message |
 | A service crashes | `restart: unless-stopped` starts it again; a manual `docker compose stop` is respected |
 | A slow service | Timeouts everywhere: 3 s from web to API, 3 s connect in Nginx, 5 s from API to database |
-| Startup order | Compose: health checks plus `depends_on: condition: service_healthy`. Terraform: `wait = true` on each container |
+| Startup order | Compose: health checks plus `depends_on: condition: service_healthy`. Terraform: `wait = true` on the db, API and web containers |
 
 ### Try it yourself (Compose)
 
@@ -123,6 +127,7 @@ terraform destroy                    # remove everything Terraform created, incl
 - The state file can hold secrets, so it must never be committed.
 - `wait = true` fixes start-up order, similar to Compose health-based `depends_on`.
 - Destroying the volume deletes the data. That is expected for this task, but not for production.
+- A small CI workflow catches formatting and configuration mistakes before anyone runs the code.
 
 ## Internship
 
